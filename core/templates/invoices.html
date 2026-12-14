@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}گزارش فروش{% endblock %}
+{% block content %}
+<style>
+  .page { display:flex; flex-direction:column; height:calc(100vh - 56px); gap:12px; }
+  .page .top { flex:0 0 auto; }
+  .page .list { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .page .card { margin-bottom:0; padding:14px 18px; }
+  .page h1 { font-size:20px; }
+  .page .list thead th { position:sticky; top:0; background:var(--head); color:var(--text); z-index:1; }
+  .filters { display:grid; grid-template-columns:1fr 2fr 1fr 1fr auto; gap:12px; align-items:end; }
+  .filters input { margin:4px 0 0; padding:9px 12px; }
+  .filters label { font-size:12px; display:block; }
+  .list tbody tr { cursor:context-menu; }
+  #ctx { display:none; position:fixed; z-index:50; min-width:150px; background:var(--card);
+         border:1px solid var(--border); border-radius:10px; padding:6px; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  #ctx div { padding:9px 14px; border-radius:8px; cursor:pointer; }
+  #ctx div:hover { background:var(--blue); color:#fff; }
+  #modal { display:none; position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.6);
+           align-items:center; justify-content:center; }
+  #modal .box { width:min(460px,92vw); background:var(--card); border:1px solid var(--border);
+                border-radius:14px; padding:20px; }
+  #modal .row { display:flex; gap:10px; margin-top:12px; }
+</style>
+
+{% for m in messages %}
+<div class="card" style="margin-bottom:8px;{% if m.tags == 'error' %}color:#d93025{% else %}color:#188038{% endif %}">{{ m }}</div>
+{% endfor %}
+
+<div class="page">
+  <div class="top card">
+    <h1>گزارش فروش</h1>
+    <form method="get" class="filters" autocomplete="off">
+      <div><label>شماره فاکتور</label><input type="text" name="no" value="{{ q.no }}"></div>
+      <div><label>نام مشتری</label><input type="text" name="name" value="{{ q.name }}"></div>
+      <div><label>مبلغ از</label><input type="text" name="min" value="{{ q.min }}"></div>
+      <div><label>مبلغ تا</label><input type="text" name="max" value="{{ q.max }}"></div>
+      <div style="display:flex;gap:8px">
+        <button type="submit">🔍 جستجو</button>
+        <a href="{% url 'invoice_list' %}"><button type="button">امروز</button></a>
+        <a href="{% url 'invoice_list' %}?all=1"><button type="button">همه</button></a>
+      </div>
+    </form>
+    <div style="margin-top:8px;font-size:13px;color:var(--muted)">
+      {% if today_mode %}📅 فاکتورهای امروز{% else %}نتایج جستجو{% endif %}
+      — تعداد: {{ count }} — برای ویرایش یا حذف راست‌کلیک کنید
+    </div>
+  </div>
+
+  <div class="list card">
+    <table>
+  <div class="card" style="flex:0 0 auto;display:flex;justify-content:space-between;font-weight:700">
+    <span>{% if today_mode %}جمع فروش امروز{% else %}جمع نتایج{% endif %}</span>
+    <span>{{ total_sum }}</span>
+  </div>
+      <thead><tr><th>شماره</th><th>مشتری</th><th>تاریخ</th><th>مبلغ کل</th><th></th></tr></thead>
+      <tbody>
+       {% for inv in invoices %}
+        <tr data-id="{{ inv.id }}" data-customer="{{ inv.customer }}" data-discount="{{ inv.discount }}" data-note="{{ inv.note }}">
+          <td>{{ inv.id }}</td>
+          <td>{{ inv.customer }}</td>
+          <td>{{ inv.date|date:"Y/m/d H:i" }}</td>
+          <td>{{ inv.total }}</td>
+          <td><a href="{% url 'invoice_detail' inv.id %}">مشاهده</a>
+            <script type="application/json" class="its">[{% for i in inv.items.all %}{"id":{{ i.id }},"name":"{{ i.product.name|escapejs }}","qty":{{ i.quantity }},"price":{{ i.unit_price }}}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+          </td>
+        </tr>
+       {% empty %}
+        <tr><td colspan="5">فاکتوری پیدا نشد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="ctx">
+  <div id="ctxView">👁 مشاهده</div>
+  <div id="ctxEdit">✏️ ویرایش</div>
+  <div id="ctxDel">🗑 حذف</div>
+</div>
+
+<div id="modal">
+  <div class="box" style="width:min(720px,94vw);max-height:90vh;overflow-y:auto">
+    <h3>ویرایش فاکتور</h3>
+    <form method="post" id="editForm">
+      {% csrf_token %}
+      <label>نام مشتری</label><input type="text" name="customer" id="e_customer">
+      <table style="margin-bottom:10px">
+        <thead><tr><th>جنس</th><th>تعداد</th><th>قیمت فروش</th><th></th></tr></thead>
+        <tbody id="e_rows"></tbody>
+      </table>
+      <label>تخفیف</label><input type="text" name="discount" id="e_discount">
+      <label>توضیحات</label><input type="text" name="note" id="e_note">
+      <input type="hidden" name="items" id="e_items">
+      <div class="row">
+        <button type="submit">ذخیره</button>
+        <button type="button" id="cancelEdit">انصراف</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<form method="post" id="delForm" style="display:none">{% csrf_token %}</form>
+<script>
+var ctx = document.getElementById('ctx'), current = null;
+document.querySelectorAll('.list tbody tr[data-id]').forEach(function (tr) {
+  tr.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    current = tr;
+    ctx.style.display = 'block';
+    ctx.style.left = Math.min(e.clientX, window.innerWidth - 170) + 'px';
+    ctx.style.top = Math.min(e.clientY, window.innerHeight - 130) + 'px';
+  });
+});
+document.addEventListener('click', function () { ctx.style.display = 'none'; });
+document.addEventListener('scroll', function () { ctx.style.display = 'none'; }, true);
+
+document.getElementById('ctxView').onclick = function () {
+  if (current) window.location = '/invoices/' + current.dataset.id + '/';
+};
+var editItems = [];
+function drawItems() {
+  var h = '';
+  editItems.forEach(function (it, i) {
+    h += '<tr><td>' + it.name + '</td>' +
+      '<td><input type="text" value="' + it.qty + '" style="width:80px;margin:0;padding:6px" onchange="editItems[' + i + '].qty=parseInt(this.value)||0"></td>' +
+      '<td><input type="text" value="' + it.price + '" style="width:110px;margin:0;padding:6px" onchange="editItems[' + i + '].price=parseInt(this.value)||0"></td>' +
+      '<td><button type="button" onclick="editItems[' + i + '].qty=0;drawItems()" style="padding:6px 10px">حذف</button></td></tr>';
+  });
+  document.getElementById('e_rows').innerHTML = h;
+}
+document.getElementById('ctxEdit').onclick = function () {
+  if (!current) return;
+  var d = current.dataset;
+  document.getElementById('e_customer').value = d.customer;
+  document.getElementById('e_discount').value = d.discount;
+  document.getElementById('e_note').value = d.note;
+  editItems = JSON.parse(current.querySelector('.its').textContent);
+  drawItems();
+  document.getElementById('editForm').action = '/invoices/' + d.id + '/edit/';
+  modal.style.display = 'flex';
+};
+document.getElementById('editForm').addEventListener('submit', function () {
+  document.getElementById('e_items').value = JSON.stringify(editItems);
+});
+
+
+
+
+
+document.getElementById('ctxDel').onclick = function () {
+  if (!current) return;
+  if (confirm('فاکتور شماره ' + current.dataset.id + ' حذف شود؟ موجودی کالاها برمی‌گردد.')) {
+    var f = document.getElementById('delForm');
+    f.action = '/invoices/' + current.dataset.id + '/delete/';
+    f.submit();
+  }
+};
+</script>
+{% endblock %}

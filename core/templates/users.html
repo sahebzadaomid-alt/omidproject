@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}کاربران{% endblock %}
+{% block content %}
+<h1>مدیریت کاربران</h1><br>
+
+{% for m in messages %}
+<div class="card" style="margin-bottom:8px;{% if m.tags == 'error' %}color:#fecaca{% else %}color:#86efac{% endif %}">{{ m }}</div>
+{% endfor %}
+
+<div class="card">
+  <h3>افزودن کاربر جدید</h3>
+  <form method="post" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end">
+      <div><label>نام کاربری</label><input type="text" name="username"></div>
+      <div><label>رمز عبور</label><input type="text" name="password"></div>
+      <div><label>نقش</label>
+        <select name="role"><option value="user">کاربر عادی</option><option value="admin">مدیر</option></select>
+      </div>
+      <button type="submit">➕ ساخت</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>رمز جدید</th><th>عملیات</th></tr>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td>
+      <td>{% if u.is_superuser %}مدیر{% else %}کاربر{% endif %}</td>
+      <td>{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</td>
+      <td>
+        <form method="post" style="display:flex;gap:6px">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="password">
+          <input type="hidden" name="id" value="{{ u.id }}">
+          <input type="text" name="password" style="margin:0;padding:6px;width:120px">
+          <button type="submit" style="padding:6px 10px">تغییر</button>
+        </form>
+      </td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="unlock"><input type="hidden" name="id" value="{{ u.id }}"><button type="submit" style="padding:6px 10px">🔓 باز کردن قفل</button></form>
+          {% if u != request.user %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ u.id }}"><button type="submit" style="padding:6px 10px">{% if u.is_active %}غیرفعال{% else %}فعال{% endif %}</button></form>
+          <form method="post" onsubmit="return confirm('کاربر حذف شود؟')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ u.id }}"><button type="submit" style="padding:6px 10px;background:#7f1d1d">حذف</button></form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

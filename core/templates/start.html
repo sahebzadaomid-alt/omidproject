@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}خانه{% endblock %}
+{% block content %}
+<style>
+  .main { padding:0 !important; }
+  .stage { position:relative; min-height:100vh; padding:28px 20px; overflow:hidden;
+           background:
+             linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.6)),
+             url("{% static 'bg.png' %}") center/cover no-repeat; }
+  .head { text-align:center; margin-bottom:26px; }
+  .head h1 { font-size:44px; letter-spacing:4px; direction:ltr; display:inline-block; color:#fff; }
+  .head p { color:#fff; margin-top:4px; }
+  .row { display:flex; flex-wrap:nowrap; gap:14px; justify-content:center; overflow-x:auto; padding:14px 6px 24px; }
+  .tile { flex:1 1 0; min-width:120px; max-width:170px; text-align:center; text-decoration:none; color:#fff;
+          padding:22px 8px; border-radius:16px; background:rgba(255,255,255,.18);
+          backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.35);
+          transition:transform .25s, background .25s; }
+  .tile .ic { font-size:36px; margin-bottom:8px; }
+  .tile .nm { font-size:14px; font-weight:700; }
+  .tile:hover { transform:translateY(-10px); background:var(--blue); border-color:var(--blue); }
+</style>
+
+<div class="stage">
+  <div class="head">
+    <h1>MONVEX</h1>
+    <p>سلام {{ user.username }} 👋 یک بخش را انتخاب کنید</p>
+  </div>
+
+  <div class="row">
+    <a class="tile" href="{% url 'sale_add' %}"><div class="ic">🛒</div><div class="nm">فاکتور فروش</div></a>
+    <a class="tile" href="{% url 'purchase_add' %}"><div class="ic">📥</div><div class="nm">فاکتور خرید</div></a>
+    <a class="tile" href="{% url 'invoice_list' %}"><div class="ic">📊</div><div class="nm">گزارش فروش</div></a>
+    <a class="tile" href="{% url 'purchase_list' %}"><div class="ic">📚</div><div class="nm">گزارش خرید</div></a>
+    <a class="tile" href="{% url 'product_add' %}"><div class="ic">➕</div><div class="nm">ثبت کالا</div></a>
+    <a class="tile" href="{% url 'warehouse' %}"><div class="ic">🏬</div><div class="nm">انبار</div></a>
+    <a class="tile" href="{% url 'profit' %}"><div class="ic">💹</div><div class="nm">عواید</div></a>
+    <a class="tile" href="{% url 'settings' %}"><div class="ic">⚙️</div><div class="nm">تنظیمات فاکتور</div></a>
+    <a class="tile" href="{% url 'daily_summary' %}"><div class="ic">📈</div><div class="nm">خلاصه روزانه</div></a>
+    {% if user.is_superuser %}
+    <a class="tile" href="{% url 'users' %}"><div class="ic">👥</div><div class="nm">کاربران</div></a>
+    {% endif %}
+    <a class="tile" href="#" onclick="toggleTheme(); return false;"><div class="ic">🌓</div><div class="nm">تغییر تم</div></a>
+  </div>
+</div>
+{% endblock %}

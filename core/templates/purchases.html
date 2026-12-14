@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}گزارش خرید{% endblock %}
+{% block content %}
+<style>
+  .page { display:flex; flex-direction:column; height:calc(100vh - 56px); gap:12px; }
+  .page .top, .page .sum { flex:0 0 auto; }
+  .page .list { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .page .card { margin-bottom:0; padding:14px 18px; }
+  .page .list thead th { position:sticky; top:0; background:var(--head); color:var(--text); z-index:1; }
+  .filters { display:grid; grid-template-columns:1fr 2fr auto; gap:12px; align-items:end; }
+  .filters input { margin:4px 0 0; padding:9px 12px; }
+</style>
+
+<div class="page">
+  <div class="top card">
+    <h1>📚 گزارش خرید</h1>
+    <form method="get" class="filters" autocomplete="off">
+      <div><label>شماره</label><input type="text" name="no" value="{{ q.no }}"></div>
+      <div><label>تأمین‌کننده</label><input type="text" name="name" value="{{ q.name }}"></div>
+      <div style="display:flex;gap:8px">
+        <button type="submit">🔍 جستجو</button>
+        <a href="{% url 'purchase_list' %}"><button type="button">امروز</button></a>
+        <a href="{% url 'purchase_list' %}?all=1"><button type="button">همه</button></a>
+      </div>
+    </form>
+    <div style="margin-top:8px;font-size:13px;color:var(--muted)">
+      {% if today_mode %}📅 خریدهای امروز{% else %}نتایج جستجو{% endif %} — تعداد: {{ count }}
+    </div>
+  </div>
+
+  <div class="list card">
+    <table>
+      <thead><tr><th>شماره</th><th>تأمین‌کننده</th><th>تاریخ</th><th>مبلغ کل</th><th></th></tr></thead>
+      <tbody>
+        {% for p in purchases %}
+        <tr>
+          <td>{{ p.id }}</td><td>{{ p.supplier }}</td>
+          <td>{{ p.date|date:"Y/m/d H:i" }}</td><td>{{ p.total }}</td>
+          <td><a href="{% url 'purchase_detail' p.id %}">مشاهده</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">فاکتوری پیدا نشد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sum card" style="display:flex;justify-content:space-between;font-weight:700">
+    <span>{% if today_mode %}جمع خرید امروز{% else %}جمع نتایج{% endif %}</span>
+    <span>{{ total_sum }}</span>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}داشبورد{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+   
+    
+<style>
+        :root {
+            --bg: #ffffff; --panel: #f5f5f5; --card: #ffffff; --text: #111111;
+            --muted: #666666; --border: #d0d0d0; --head: #eeeeee; --blue: #1a73e8;
+            --blue-dark: #1558b0;
+        }
+        html[data-theme="dark"] {
+            --bg: #000000; --panel: #0d0d0d; --card: #121212; --text: #f2f2f2;
+            --muted: #a0a0a0; --border: #333333; --head: #1c1c1c; --blue: #4d9bff;
+            --blue-dark: #2f7be0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { min-height: 100vh; display: flex; font-family: 'Vazirmatn', Tahoma, sans-serif;
+               color: var(--text); background: var(--bg); }
+        .sidebar { width: 230px; padding: 24px 16px; background: var(--panel);
+                   border-left: 1px solid var(--border); }
+        .sidebar h3 { margin-bottom: 24px; font-weight: 800; color: var(--text); }
+        .sidebar a { display: block; padding: 12px 14px; margin-bottom: 8px; color: var(--text);
+                     text-decoration: none; border-radius: 10px; transition: .2s; }
+        .sidebar a:hover, .sidebar a:active { background: var(--blue); color: #fff; }
+        .main { flex: 1; padding: 28px; background: var(--bg); }
+        .card { padding: 24px; margin-bottom: 24px; background: var(--card);
+                border: 1px solid var(--border); border-radius: 14px; }
+        input, select, textarea { width: 100%; padding: 12px; margin: 6px 0 14px; color: var(--text);
+                        font-family: inherit; background: var(--bg);
+                        border: 1px solid var(--border); border-radius: 8px; }
+        input:hover, select:hover, textarea:hover { border-color: var(--blue); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue);
+                        box-shadow: 0 0 0 3px rgba(26,115,232,.25); }
+        input[readonly] { background: var(--head); }
+        select option { background: var(--bg); color: var(--text); }
+        label { font-size: 13px; color: var(--muted); }
+        h1, h2, h3 { color: var(--text); }
+        button { padding: 12px 24px; font-family: inherit; color: #fff; cursor: pointer; border: none;
+                 border-radius: 8px; background: var(--text); color: var(--bg); transition: .2s; }
+        button:hover, button:active { background: var(--blue); color: #fff; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid var(--border); color: var(--text); }
+        th { background: var(--head); }
+        tbody tr:hover { background: rgba(26,115,232,.12); }
+        .errorlist { color: #d93025; list-style: none; font-size: 13px; }
+        a { color: var(--blue); }
+
+        /* اسکرول سمت چپ */
+        .list, .middle { direction: ltr; }
+        .list > *, .middle > * { direction: rtl; }
+        .list::-webkit-scrollbar, .middle::-webkit-scrollbar { width: 10px; }
+        .list::-webkit-scrollbar-thumb, .middle::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 10px; }
+        .list::-webkit-scrollbar-thumb:hover, .middle::-webkit-scrollbar-thumb:hover { background: var(--blue); }
+
+        /* دکمه تم */
+        #themeBtn { width: 100%; margin-top: 14px; display: flex; align-items: center;
+                    justify-content: center; gap: 8px; background: transparent; color: var(--text);
+                    border: 1px solid var(--border); }
+        #themeBtn:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+
+
+</head>
+<script>
+        function toggleTheme() {
+            var h = document.documentElement;
+            var t = h.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            h.setAttribute('data-theme', t);
+            localStorage.setItem('theme', t);
+            updateThemeLabel();
+        }
+        function updateThemeLabel() {
+            var b = document.getElementById('themeBtn');
+            if (b) b.textContent = document.documentElement.getAttribute('data-theme') === 'dark'
+                ? '☀️ تم سفید' : '🌙 تم سیاه';
+        }
+        updateThemeLabel();
+    </script>
+<body>
+    <div class="sidebar">
+        <h3>📊 مدیریت فروشگاه</h3>
+        <a href="{% url 'home' %}">🏠خانه  </a>
+        <a href="{% url 'product_add' %}">➕ ثبت کالا</a>
+        <a href="{% url 'sale_add' %}">🛒  فاکتور فروش</a>
+        <a href="{% url 'purchase_add' %}">📥 فاکتور خرید</a>
+        <a href="{% url 'invoice_list' %}"> 📚 گزارشها فروش </a>
+        <a href="{% url 'purchase_list' %}">📚گزارشها خرید  </a>
+        <a href="{% url 'daily_summary' %}">📊 خلاصه روزانه</a>
+        <a href="{% url 'warehouse' %}">🏬 انبار</a>
+        <a href="{% url 'profit' %}">💹 عواید</a>
+        <a href="{% url 'settings' %}">⚙️ تنظیمات فاکتور</a>
+         {% if user.is_superuser %}<a href="{% url 'users' %}">👥 کاربران</a>{% endif %}
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="button" id="themeBtn" onclick="toggleTheme()">🌓 تغییر تم</button>
+            <button type="submit" style="margin-top:20px;width:100%">خروج</button>
+
+        </form>
+    </div>
+    <div class="main">
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

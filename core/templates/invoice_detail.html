@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>فاکتور {{ invoice.id }}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e5e7eb; font-family: Tahoma, 'Vazirmatn', sans-serif; color: #000; }
+  .toolbar { text-align: center; padding: 10px; }
+  .toolbar button, .toolbar a {
+    padding: 8px 18px; margin: 0 4px; font-family: inherit; font-size: 14px;
+    border: 1px solid #333; background: #fff; color: #000; cursor: pointer; text-decoration: none; border-radius: 6px;
+  }
+  .paper { width: 80mm; margin: 10px auto; background: #fff; border: 1px solid #000; }
+  .cell { border-bottom: 1px solid #000; padding: 6px 8px; }
+  .center { text-align: center; }
+  .shop { font-size: 20px; font-weight: bold; padding: 12px 8px; }
+ .shop { padding: 0; }
+  .shop img { width: 100%; display: block; }
+  .shop .nm { padding: 8px; font-weight: bold; }
+  .big { font-size: 22px; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #000; padding: 4px 5px; font-size: 12px; text-align: center; }
+  td.name { text-align: right; }
+  .total { font-size: 15px; font-weight: bold; }
+  .small { font-size: 12px; line-height: 1.9; }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none !important; }
+    .paper { margin: 0; width: 100%; border: 1px solid #000; }
+    @page { margin: 5mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="window.print()">🖨 چاپ</button>
+  <a href="{% url 'sale_add' %}">فاکتور جدید</a>
+  <a href="{% url 'invoice_list' %}">لیست فاکتورها</a>
+</div>
+
+<div class="cell center shop">
+    {% if shop.logo %}
+      <img src="{{ shop.logo.url }}" alt=""
+           style="{% if shop.logo_height %}height:{{ shop.logo_height }}px;object-fit:contain;{% else %}height:auto;{% endif %}">
+    {% endif %}
+    {% if shop.show_name and shop.shop_name %}
+      <div class="nm" style="font-size:{{ shop.name_size }}px">{{ shop.shop_name }}</div>
+    {% endif %}
+  </div>
+  
+  <div class="cell center"><b>فاکتور فروش</b></div>
+
+  <div class="cell">شماره: <span class="big">{{ invoice.id }}</span></div>
+  <div class="cell">
+    تاریخ: {{ invoice.date|date:"Y/m/d" }}
+    &nbsp;&nbsp; ساعت: {{ invoice.date|time:"H:i:s" }}
+  </div>
+  <div class="cell">استفاده کننده: {{ invoice.seller.username|default:"-" }}</div>
+  <div class="cell">شخص: {{ invoice.customer }}</div>
+
+  <table>
+    <tr><th>#</th><th>شرح جنس یا خدمت</th><th>مقدار</th><th>مبلغ واحد</th><th>مبلغ کل</th></tr>
+    {% for i in invoice.items.all %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td class="name">{{ i.product.name }}</td>
+      <td>{{ i.quantity }}</td>
+      <td>{{ i.unit_price }}</td>
+      <td>{{ i.total }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <div class="cell total">جمع کل: {{ invoice.subtotal }}</div>
+  {% if invoice.discount %}<div class="cell total">تخفیف: {{ invoice.discount }}</div>{% endif %}
+  <div class="cell total">مبلغ فاکتور: {{ invoice.total }}</div>
+  {% if invoice.note %}<div class="cell small">توضیحات: {{ invoice.note }}</div>{% endif %}
+
+  <div class="cell center small"><b>{{ shop.slogan }}</b></div>
+  <div class="cell center small">تایم کاری: {{ shop.work_time }}</div>
+  <div class="cell center small">{{ shop.footer|linebreaksbr }}</div>
+</div>
+
+{% if request.GET.print %}
+<script>window.addEventListener('load', function () { window.print(); });</script>
+{% endif %}
+</body>
+</html>

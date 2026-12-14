@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}انبار{% endblock %}
+{% block content %}
+<style>
+  .page { display:flex; flex-direction:column; height:calc(100vh - 56px); gap:12px; }
+  .page .top { flex:0 0 auto; }
+  .page .list { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .page .card { margin-bottom:0; padding:14px 18px; }
+  .page h1 { font-size:20px; margin-bottom:10px; }  
+  .page .list thead th { position:sticky; top:0; background:var(--head); color:var(--text); z-index:1; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:10px; }
+  .st { padding:10px 14px; border-radius:12px; background:var(--card); border:1px solid var(--border); color:var(--text); }
+  .st b { display:block; font-size:18px; color:var(--text); }
+  .st span { font-size:12px; color:var(--muted); }
+  .bar { display:grid; grid-template-columns:2fr 1fr; gap:12px; align-items:end; }
+  .bar input, .bar select { margin:4px 0 0; padding:9px 12px; }
+  .badge { padding:3px 10px; border-radius:20px; font-size:12px; font-weight:700; }
+   .ok { background:#188038; color:#fff; }
+  .warn { background:#f9ab00; color:#000; }
+  .out { background:#d93025; color:#fff; }
+
+</style>
+
+<div class="page">
+  <div class="top card">
+    <h1>🏬 انبار — موجودی کالاها</h1>
+    <div class="stats">
+      <div class="st"><b>{{ count }}</b><span>تعداد کالا</span></div>
+      <div class="st"><b>{{ total_items }}</b><span>جمع موجودی (عدد)</span></div>
+      <div class="st"><b id="valueBox">{{ total_value }}</b><span>ارزش کل انبار (قیمت فروش)</span></div>
+      <div class="st"><b>{{ low }}</b><span>کم‌موجودی (۵ یا کمتر)</span></div>
+      <div class="st"><b>{{ empty }}</b><span>تمام‌شده</span></div>
+    </div>
+    <div class="bar">
+      <div><label>جستجو (نام یا کد کالا)</label><input type="text" id="q" autocomplete="off" autofocus></div>
+      <div><label>وضعیت</label>
+        <select id="st">
+          <option value="all">همه</option>
+          <option value="low">کم‌موجودی</option>
+          <option value="empty">تمام‌شده</option>
+          <option value="ok">موجود</option>
+        </select>
+      </div>
+    </div>
+    <div id="info" style="margin-top:8px;font-size:13px;color:var(--muted)"></div>
+  </div>
+
+  <div class="list card">
+    <table>
+      <thead><tr><th>#</th><th>نام کالا</th><th>کد</th><th>قیمت</th><th>موجودی</th><th>ارزش</th><th>وضعیت</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+
+{{ products_json|json_script:"wh-data" }}
+<script>
+var DATA = JSON.parse(document.getElementById('wh-data').textContent);
+
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function norm(s) {
+  s = String(s)
+    .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+    .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+  return s.toLowerCase().replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9')
+          .replace(/\u200c/g, ' ').trim();
+}
+function status(p) {
+  if (p.stock === 0) return 'empty';
+  if (p.stock <= 5) return 'low';
+  return 'ok';
+}
+var LABEL = {ok: 'موجود', low: 'کم‌موجودی', empty: 'تمام‌شده'};
+var CLS = {ok: 'ok', low: 'warn', empty: 'out'};
+
+function render() {
+  var q = norm(document.getElementById('q').value);
+  var st = document.getElementById('st').value;
+  var html = '', n = 0, val = 0;
+  DATA.forEach(function (p) {
+    var s = status(p);
+    if (st !== 'all' && st !== s) return;
+    if (q && norm(p.name).indexOf(q) === -1 && norm(p.code).indexOf(q) === -1) return;
+    n++; val += p.value;
+    html += '<tr><td>' + n + '</td><td>' + p.name + '</td><td>' + p.code + '</td><td>' + fmt(p.price) +
+            '</td><td><b>' + p.stock + '</b></td><td>' + fmt(p.value) +
+            '</td><td><span class="badge ' + CLS[s] + '">' + LABEL[s] + '</span></td></tr>';
+  });
+  document.getElementById('rows').innerHTML = html ||
+    '<tr><td colspan="7" style="color:#dc2626">❌ کالایی پیدا نشد</td></tr>';
+  document.getElementById('info').textContent = 'تعداد نتیجه: ' + n + ' — ارزش نتایج: ' + fmt(val);
+}
+document.getElementById('valueBox').textContent = fmt(document.getElementById('valueBox').textContent);
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('st').addEventListener('change', render);
+render();
+</script>
+{% endblock %}

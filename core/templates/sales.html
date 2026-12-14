@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block title %}فاکتور فروش{% endblock %}
+{% block content %}
+<style>
+  .page { display:flex; flex-direction:column; height:calc(100vh - 56px); gap:12px; }
+  .page .top, .page .bottom { flex:0 0 auto; }
+  .page .middle { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .page .card { margin-bottom:0; padding:14px 18px; }
+  .page input { margin:4px 0 8px; padding:9px 12px; }
+  .page label { font-size:12px; }
+  .page .list .middle th { position:sticky; top:0; background:var(--head); color:var(--text); z-index:1; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 2fr; gap:12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #results { max-height:140px; overflow-y:auto; }
+</style>
+
+<div id="err" style="display:none;background:#7f1d1d;color:#fff;padding:10px;border-radius:10px;margin-bottom:8px"></div>
+
+<form method="post" id="invForm" autocomplete="off" class="page">
+{% csrf_token %}
+
+<div class="top card">
+  <div class="grid3">
+    <div><label>شماره فاکتور:</label><input type="text" id="invno" value="{{ next_no }}" readonly></div>
+    <div><label>تاریخ:</label><input type="text" id="today" value="{{ today }}" readonly></div>
+    <div><label>خریدار:</label><input type="text" name="customer" id="customer" placeholder="مشتری نقدی"></div>
+  </div>
+  <div class="grid2">
+    <div><label>بارکد (کد کالا) ← Enter:</label><input type="text" id="barcode"></div>
+    <div><label>جستجوی جنس (نام) ← Enter:</label><input type="text" id="search"></div>
+  </div>
+  <div id="results"></div>
+  <div id="msg" style="color:#fecaca"></div>
+</div>
+
+<div class="middle card">
+  <table>
+    <thead><tr><th>شماره</th><th>نام جنس</th><th>مقدار</th><th>قیمت واحد</th><th>مبلغ کل</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<div class="bottom card">
+  <div class="grid3" style="grid-template-columns:1fr 1fr 1fr">
+    <div><label>جمله کل:</label><input type="text" id="grand" value="0" readonly></div>
+    <div><label>تخفیف:</label><input type="text" name="discount" id="discount" value="0"></div>
+    <div><label>مبلغ قابل پرداخت:</label><input type="text" id="payable" value="0" readonly></div>
+  </div>
+  <label>توضیحات:</label>
+  <input type="text" name="note" id="note">
+  <input type="hidden" name="items" id="items">
+  <button type="button" id="saveBtn">💵 دریافت نقدی (ثبت و چاپ) — F2</button>
+</div>
+</form>
+
+{{ products_json|json_script:"products-data" }}
+
+<script>
+window.onerror = function (msg, src, line) {
+  var e = document.getElementById('err');
+  e.style.display = 'block';
+  e.textContent = 'خطای اسکریپت: ' + msg + ' (خط ' + line + ')';
+};
+
+var PRODUCTS = JSON.parse(document.getElementById('products-data').textContent);
+var cart = {};
+var found = [];
+
+function g(id) { return document.getElementById(id); }
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function norm(s) {
+  s = String(s)
+    .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+    .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+  return s.toLowerCase().replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9')
+          .replace(/\u200c/g, ' ').trim();
+}
+
+function addToCart(p, qty) {
+  var have = cart[p.id] ? cart[p.id].qty : 0;
+  if (have + qty > p.stock) {
+    g('msg').textContent = 'موجودی «' + p.name + '» کافی نیست (موجودی: ' + p.stock + ')';
+    return;
+  }
+  g('msg').textContent = '';
+  if (cart[p.id]) cart[p.id].qty += qty;
+  else cart[p.id] = {name: p.name, price: p.price, qty: qty, stock: p.stock};
+  render();
+  var mid = document.querySelector('.middle');
+  mid.scrollTop = mid.scrollHeight;
+}
+
+function showResults() {
+  var q = norm(g('search').value);
+  var box = g('results');
+  box.innerHTML = '';
+  found = [];
+  if (q === '') return;
+  PRODUCTS.forEach(function (p) {
+if (norm(p.name).indexOf(q) !== -1) found.push(p);
+  });
+  if (!found.length) {
+    box.innerHTML = '<div style="color:#fecaca">❌ این جنس پیدا نشد (یا موجودی ندارد)</div>';
+    return;
+  }
+  found.forEach(function (p) {
+    var d = document.createElement('div');
+    d.style.cssText = 'padding:8px;cursor:pointer;border-radius:8px;background:rgba(255,255,255,.12);margin-bottom:4px';
+    d.textContent = p.name + ' — کد ' + p.code + ' — قیمت ' + fmt(p.price) + ' — موجودی ' + p.stock;
+    d.onclick = function () { choose(p); };
+    box.appendChild(d);
+  });
+}
+
+function choose(p) {
+  addToCart(p, 1);
+  g('search').value = '';
+  g('results').innerHTML = '';
+  found = [];
+  g('search').focus();
+}
+
+function render() {
+  var sum = 0, n = 0, html = '';
+  Object.keys(cart).forEach(function (id) {
+    var c = cart[id], line = c.qty * c.price;
+    sum += line; n++;
+    html += '<tr><td>' + n + '</td><td>' + c.name +
+      '</td><td><input type="text" value="' + c.qty + '" style="width:80px;margin:0;padding:6px" onchange="setQty(' + id + ', this.value)">' +
+      '</td><td>' + fmt(c.price) + '</td><td>' + fmt(line) +
+      '</td><td><button type="button" onclick="del(' + id + ')" style="padding:6px 12px">حذف</button></td></tr>';
+  });
+  g('rows').innerHTML = html;
+  g('grand').value = fmt(sum);
+  var disc = parseInt(norm(g('discount').value), 10) || 0;
+  g('payable').value = fmt(Math.max(sum - disc, 0));
+}
+function setQty(id, v) {
+  var q = parseInt(norm(v), 10), c = cart[id];
+  if (!q || q < 1) { render(); return; }
+  if (q > c.stock) { g('msg').textContent = 'موجودی کافی نیست (موجودی: ' + c.stock + ')'; render(); return; }
+  c.qty = q; g('msg').textContent = ''; render();
+}
+function del(id) { delete cart[id]; render(); }
+
+// ---------- جستجو ----------
+g('search').addEventListener('input', showResults);
+g('search').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (norm(g('search').value) === '') { g('grand').focus(); return; }
+  if (found.length) choose(found[0]);
+});
+
+// ---------- بارکد ----------
+g('barcode').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  var code = norm(g('barcode').value);
+  if (!code) { g('search').focus(); return; }
+  var p = PRODUCTS.filter(function (x) { return norm(x.code) === code; })[0];
+  if (!p) { g('msg').textContent = '❌ کالایی با این بارکد پیدا نشد'; return; }
+  addToCart(p, 1);
+  g('barcode').value = '';
+  g('barcode').focus();
+});
+
+g('discount').addEventListener('input', render);
+
+var saving = false;
+g('saveBtn').addEventListener('click', function () {
+  if (saving) return;
+  var items = Object.keys(cart).map(function (id) { return {product: id, quantity: cart[id].qty}; });
+  if (!items.length) { alert('حداقل یک جنس اضافه کنید'); return; }
+  saving = true;
+  g('discount').value = parseInt(norm(g('discount').value), 10) || 0;
+  g('items').value = JSON.stringify(items);
+  g('invForm').submit();
+});
+
+// ---------- ترتیب Enter ----------
+// شماره ← تاریخ ← خریدار ← بارکد | جمله کل ← تخفیف ← مبلغ قابل پرداخت ← توضیحات ← شماره
+var nextOf = {
+  invno: 'today',
+  today: 'customer',
+  customer: 'barcode',
+  grand: 'discount',
+  discount: 'payable',
+  payable: 'note',
+  note: 'invno'
+};
+Object.keys(nextOf).forEach(function (id) {
+  g(id).addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      var t = g(nextOf[id]);
+      t.focus();
+      if (t.select) t.select();
+    }
+  });
+});
+// ---------- میانبر F2: دریافت نقدی (ثبت و چاپ) ----------
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'F2') {
+    e.preventDefault();
+    g('saveBtn').click();
+  }
+});
+
+// ---------- خالی بودن فاکتور هنگام برگشت به صفحه ----------
+window.addEventListener('pageshow', function (e) {
+  var nav = performance.getEntriesByType('navigation')[0];
+  if (e.persisted || (nav && nav.type === 'back_forward')) {
+    window.location.reload();
+  }
+});
+render();
+g('invno').focus();
+</script>
+{% endblock %}

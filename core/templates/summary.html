@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% block title %}Monvex{% endblock %}
+{% block content %}
+<style>
+  .hero { position:relative; overflow:hidden; padding:28px 30px; border-radius:24px; margin-bottom:20px;
+          background:linear-gradient(135deg, rgba(124,58,237,.35), rgba(6,182,212,.25));
+          border:1px solid rgba(255,255,255,.2); }
+  .hero::after { content:""; position:absolute; width:320px; height:320px; border-radius:50%;
+          background:radial-gradient(circle, rgba(6,182,212,.45), transparent 70%); top:-120px; left:-80px; }
+  .brand { font-size:46px; font-weight:800; letter-spacing:3px; direction:ltr; text-align:right;
+           background:linear-gradient(90deg,#a78bfa,#22d3ee,#a78bfa); background-size:200% auto;
+           -webkit-background-clip:text; background-clip:text; color:transparent;
+           animation:shine 4s linear infinite; position:relative; z-index:1; }
+  @keyframes shine { to { background-position:200% center; } }
+  .hello { position:relative; z-index:1; color:#d8d8ec; margin-top:6px; }
+
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:20px; }
+  .stat { padding:18px 20px; border-radius:20px; background:rgba(255,255,255,.08);
+          border:1px solid rgba(255,255,255,.18); transition:.25s; }
+  .stat:hover { transform:translateY(-4px); box-shadow:0 14px 34px rgba(124,58,237,.35); }
+  .stat .ic { font-size:26px; }
+  .stat .num { font-size:26px; font-weight:800; margin-top:6px; }
+  .stat .lb { font-size:13px; color:#c4c4d8; }
+  .warn .num { color:#fbbf24; }
+
+  .chartbox { padding:20px; border-radius:22px; background:rgba(255,255,255,.08);
+              border:1px solid rgba(255,255,255,.18); margin-bottom:20px; }
+  .chartbox h3 { margin-bottom:4px; }
+  .sub { font-size:13px; color:#c4c4d8; margin-bottom:10px; }
+  #chart { width:100%; height:300px; direction:ltr; }
+  .area { fill:url(#grad); opacity:0; animation:fade 1.2s .6s forwards; }
+  .line { fill:none; stroke:url(#lg); stroke-width:3; stroke-linecap:round; stroke-linejoin:round;
+          stroke-dasharray:3000; stroke-dashoffset:3000; animation:draw 2s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes fade { to { opacity:1; } }
+  .dot { fill:#fff; stroke:#7c3aed; stroke-width:2; opacity:0; transition:.2s; }
+  .hit:hover + .dot, .dot.on { opacity:1; }
+  .grid line { stroke:rgba(255,255,255,.12); }
+  .axis text { fill:#c4c4d8; font-size:11px; }
+  #tip { position:fixed; display:none; padding:8px 12px; border-radius:10px; font-size:13px;
+         background:#1e1b4b; border:1px solid rgba(255,255,255,.3); pointer-events:none; z-index:20; }
+
+  .quick { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+  .quick a { display:block; text-align:center; padding:16px; border-radius:16px; color:#fff; text-decoration:none;
+             background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); transition:.25s; }
+  .quick a:hover { background:linear-gradient(135deg,#7c3aed,#06b6d4); transform:translateY(-3px); }
+</style>
+
+<div class="hero">
+  <div class="brand">MONVEX</div>
+  <div class="hello">سلام {{ user.username }} 👋 &nbsp; به پنل مدیریت خوش آمدید</div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="ic">💰</div><div class="num" data-count="{{ today_total }}">0</div><div class="lb">فروش امروز</div></div>
+  <div class="stat"><div class="ic">📈</div><div class="num" data-count="{{ month_total }}">0</div><div class="lb">فروش ۳۰ روز اخیر</div></div>
+  <div class="stat"><div class="ic">🧾</div><div class="num" data-count="{{ today_count }}">0</div><div class="lb">فاکتور امروز</div></div>
+  <div class="stat {% if low_stock %}warn{% endif %}"><div class="ic">⚠️</div><div class="num" data-count="{{ low_stock }}">0</div><div class="lb">کالای کم‌موجودی (۵ یا کمتر)</div></div>
+  <div class="stat"><div class="ic">📦</div><div class="num" data-count="{{ products_count }}">0</div><div class="lb">تعداد کالاها</div></div>
+</div>
+<div class="chartbox">
+  <h3>📊 Monvex Growth — نمودار رشد فروش</h3>
+  <div class="sub">فروش روزانه در ۳۰ روز اخیر</div>
+  <svg id="chart" viewBox="0 0 900 300" preserveAspectRatio="none"></svg>
+</div>
+
+<div class="quick">
+  <a href="{% url 'sale_add' %}">🛒 فاکتور فروش</a>
+  <a href="{% url 'purchase_add' %}">📥 فاکتور خرید</a>
+  <a href="{% url 'product_add' %}">➕ ثبت کالا</a>
+  <a href="{% url 'invoice_list' %}">🧾 فاکتورها</a>
+</div>
+
+<div id="tip"></div>
+{{ chart|json_script:"chart-data" }}
+<script>
+// شمارنده‌های متحرک
+document.querySelectorAll('[data-count]').forEach(function (el) {
+  var end = parseInt(el.dataset.count, 10) || 0, t0 = null;
+  function step(t) {
+    if (!t0) t0 = t;
+    var p = Math.min((t - t0) / 1200, 1);
+    el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))).toLocaleString('en-US');
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+});
+
+// نمودار
+var data = JSON.parse(document.getElementById('chart-data').textContent);
+var svg = document.getElementById('chart');
+var W = 900, H = 300, L = 55, R = 15, T = 15, B = 30;
+var max = Math.max.apply(null, data.map(function (d) { return d.v; }));
+if (max < 1) max = 1;
+var n = data.length;
+function x(i) { return L + i * (W - L - R) / (n - 1); }
+function y(v) { return T + (H - T - B) * (1 - v / max); }
+
+var NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+
+var defs = el('defs', {});
+var g1 = el('linearGradient', {id: 'grad', x1: 0, y1: 0, x2: 0, y2: 1}, defs);
+el('stop', {offset: '0%', 'stop-color': '#7c3aed', 'stop-opacity': .55}, g1);
+el('stop', {offset: '100%', 'stop-color': '#06b6d4', 'stop-opacity': 0}, g1);
+var g2 = el('linearGradient', {id: 'lg', x1: 0, y1: 0, x2: 1, y2: 0}, defs);
+el('stop', {offset: '0%', 'stop-color': '#a78bfa'}, g2);
+el('stop', {offset: '100%', 'stop-color': '#22d3ee'}, g2);
+
+// خطوط شبکه و محور
+var grid = el('g', {'class': 'grid'});
+var axis = el('g', {'class': 'axis'});
+for (var i = 0; i <= 4; i++) {
+  var gy = T + (H - T - B) * i / 4;
+  el('line', {x1: L, x2: W - R, y1: gy, y2: gy}, grid);
+  var val = Math.round(max * (1 - i / 4));
+  var tx = el('text', {x: L - 6, y: gy + 4, 'text-anchor': 'end'}, axis);
+  tx.textContent = val.toLocaleString('en-US');
+}
+data.forEach(function (d, i) {
+  if (i % 5 === 0 || i === n - 1) {
+    var t = el('text', {x: x(i), y: H - 8, 'text-anchor': 'middle'}, axis);
+    t.textContent = d.d;
+  }
+});
+
+// منحنی نرم
+var pts = data.map(function (d, i) { return [x(i), y(d.v)]; });
+var path = 'M' + pts[0][0] + ',' + pts[0][1];
+for (var i = 1; i < n; i++) {
+  var cx = (pts[i - 1][0] + pts[i][0]) / 2;
+  path += ' C' + cx + ',' + pts[i - 1][1] + ' ' + cx + ',' + pts[i][1] + ' ' + pts[i][0] + ',' + pts[i][1];
+}
+el('path', {'class': 'area', d: path + ' L' + x(n - 1) + ',' + (H - B) + ' L' + x(0) + ',' + (H - B) + ' Z'});
+el('path', {'class': 'line', d: path});
+
+// نقطه‌ها و راهنما
+var tip = document.getElementById('tip');
+data.forEach(function (d, i) {
+  var hit = el('rect', {'class': 'hit', x: x(i) - 12, y: T, width: 24, height: H - T - B, fill: 'transparent'});
+  var dot = el('circle', {'class': 'dot', cx: x(i), cy: y(d.v), r: 5});
+  hit.addEventListener('mouseenter', function (e) {
+    dot.classList.add('on');
+    tip.style.display = 'block';
+    tip.textContent = d.d + ' — ' + d.v.toLocaleString('en-US');
+  });
+  hit.addEventListener('mousemove', function (e) {
+    tip.style.left = (e.clientX + 14) + 'px';
+    tip.style.top = (e.clientY - 38) + 'px';
+  });
+  hit.addEventListener('mouseleave', function () {
+    dot.classList.remove('on');
+    tip.style.display = 'none';
+  });
+});
+</script>
+{% endblock %}

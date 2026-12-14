@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}عواید{% endblock %}
+{% block content %}
+<style>
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; }
+  .st { padding:14px; border-radius:12px; border:1px solid var(--border); }
+  .st b { display:block; font-size:22px; }
+  .st { background:var(--card); color:var(--text); }
+  .st span { font-size:12px; color:var(--muted); }
+  .good b { color:#188038; }
+  .bad b { color:#d93025; }
+  .pos { color:#188038; font-weight:700; }
+  .neg { color:#d93025; font-weight:700; }
+</style>
+
+<h1>💹 عواید (سود و زیان)</h1><br>
+
+<div class="card">
+  <form method="get" autocomplete="off" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end">
+    <div><label>از تاریخ (مثلاً 2026/12/01)</label><input type="text" name="from" value="{{ q.from }}"></div>
+    <div><label>تا تاریخ</label><input type="text" name="to" value="{{ q.to }}"></div>
+    <div style="display:flex;gap:8px">
+      <button type="submit">🔍 نمایش</button>
+      <a href="{% url 'profit' %}"><button type="button">امروز</button></a>
+      <a href="{% url 'profit' %}?all=1"><button type="button">همه</button></a>
+    </div>
+  </form>
+  <div style="margin-top:8px;font-size:13px;color:var(--muted)">
+    {% if today_mode %}📅 عواید امروز{% else %}نتایج انتخاب‌شده{% endif %} — تعداد فاکتور: {{ count }}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="st"><b>{{ total_sales }}</b><span>جمع فروش</span></div>
+  <div class="st good"><b>{{ gain }}</b><span>فایده (فاکتورهای سودده)</span></div>
+  <div class="st bad"><b>{{ loss }}</b><span>ضرر (فاکتورهای زیان‌ده)</span></div>
+  <div class="st {% if net >= 0 %}good{% else %}bad{% endif %}"><b>{{ net }}</b><span>خالص ({% if net >= 0 %}فایده{% else %}ضرر{% endif %})</span></div>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>فاکتور</th><th>مشتری</th><th>تاریخ</th><th>فروش</th><th>فایده / ضرر</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.inv.id }}</td><td>{{ r.inv.customer }}</td>
+      <td>{{ r.inv.date|date:"Y/m/d H:i" }}</td><td>{{ r.sales }}</td>
+      <td class="{% if r.profit >= 0 %}pos{% else %}neg{% endif %}">
+        {% if r.profit >= 0 %}+{{ r.profit }} فایده{% else %}{{ r.profit }} ضرر{% endif %}
+      </td>
+      <td><a href="{% url 'invoice_detail' r.inv.id %}">مشاهده</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">فاکتوری پیدا نشد.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}تنظیمات فاکتور{% endblock %}
+{% block content %}
+<h1>تنظیمات فاکتور</h1><br>
+{% if saved %}<div class="card" style="color:#86efac">✅ ذخیره شد</div>{% endif %}
+<div class="card">
+    <form method="post" enctype="multipart/form-data">
+        {% if form.instance.logo %}<img src="{{ form.instance.logo.url }}" style="max-height:80px;margin-top:10px;background:#fff;padding:4px;border-radius:6px">{% endif %}
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">ذخیره</button>
+    </form>
+</div>
+{% endblock %}

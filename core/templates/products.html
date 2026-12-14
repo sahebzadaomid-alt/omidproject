@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block title %}ثبت کالا{% endblock %}
+{% block content %}
+<style>
+  .page { display:flex; flex-direction:column; height:calc(100vh - 56px); gap:12px; }
+  .page .top { flex:0 0 auto; }
+  .page .list { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .page .card { margin-bottom:0; padding:14px 18px; }
+  .page h1 { font-size:20px; }
+  .page .list thead th { position:sticky; top:0; background:var(--head); color:var(--text); z-index:1; }
+  .page .fields { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; align-items:end; }
+  .page .fields p { margin:0; }
+  .page input { margin:4px 0 0; padding:9px 12px; }
+  .page label { font-size:12px; display:block; }
+  .page tbody tr { cursor:context-menu; }
+  .pos { color:#188038; font-weight:700; }
+  .neg { color:#d93025; font-weight:700; }
+  #live { margin-top:10px; padding:8px 12px; border-radius:8px; border:1px solid var(--border); font-weight:700; }
+
+  #ctx { display:none; position:fixed; z-index:50; min-width:150px; background:var(--card);
+         border:1px solid var(--border); border-radius:10px; padding:6px; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  #ctx div { padding:9px 14px; border-radius:8px; cursor:pointer; }
+  #ctx div:hover { background:var(--blue); color:#fff; }
+
+  #modal { display:none; position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.6);
+           align-items:center; justify-content:center; }
+  #modal .box { width:min(480px,92vw); background:var(--card); border:1px solid var(--border);
+                border-radius:14px; padding:20px; }
+  #modal .row { display:flex; gap:10px; margin-top:12px; }
+</style>
+
+{% for m in messages %}
+<div class="card" style="margin-bottom:8px;{% if m.tags == 'error' %}color:#d93025{% else %}color:#188038{% endif %}">{{ m }}</div>
+{% endfor %}
+
+<div class="page">
+  <div class="top card">
+    <h1>ثبت کالا</h1>
+    <form method="post" id="productForm">
+      {% csrf_token %}
+      <div class="fields">
+        {% for f in form %}
+        <p>{{ f.label_tag }} {{ f }} {{ f.errors }}</p>
+        {% endfor %}
+      </div>
+      <div id="live">فایده / ضرر هر عدد: —</div>
+      <br>
+      <button type="submit">ثبت</button>
+    </form>
+  </div>
+
+  <div class="list card">
+    <table>
+      <thead>
+        <tr><th>نام</th><th>کد</th><th>قیمت خرید</th><th>قیمت فروش</th><th>موجودی</th><th>فایده / ضرر</th></tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr data-id="{{ p.id }}" data-name="{{ p.name }}" data-code="{{ p.code }}"
+            data-cost="{{ p.cost }}" data-price="{{ p.price }}" data-stock="{{ p.stock }}">
+          <td>{{ p.name }}</td><td>{{ p.code }}</td><td>{{ p.cost }}</td><td>{{ p.price }}</td>
+          <td>{{ p.stock }}</td>
+          <td class="{% if p.unit_profit >= 0 %}pos{% else %}neg{% endif %}">
+            {% if p.unit_profit >= 0 %}+{{ p.unit_profit }} فایده{% else %}{{ p.unit_profit }} ضرر{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="ctx">
+  <div id="ctxEdit">✏️ ویرایش</div>
+  <div id="ctxDel">🗑 حذف</div>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <h3>ویرایش کالا</h3>
+    <form method="post" id="editForm">
+      {% csrf_token %}
+      <label>نام کالا</label><input type="text" name="name" id="e_name">
+      <label>کد کالا</label><input type="text" name="code" id="e_code">
+      <label>قیمت خرید</label><input type="text" name="cost" id="e_cost">
+      <label>قیمت فروش</label><input type="text" name="price" id="e_price">
+      <label>موجودی</label><input type="text" name="stock" id="e_stock">
+      <div id="e_live" style="font-weight:700"></div>
+      <div class="row">
+        <button type="submit">ذخیره</button>
+        <button type="button" id="cancelEdit">انصراف</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<form method="post" id="delForm" style="display:none">{% csrf_token %}</form>
+<script>
+function norm(s) {
+  return String(s)
+    .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+    .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+    .replace(/[,\u060C]/g, '');
+}
+function showProfit(box, cost, price) {
+  var c = parseInt(norm(cost), 10), p = parseInt(norm(price), 10);
+  if (isNaN(c) || isNaN(p)) { box.textContent = 'فایده / ضرر هر عدد: —'; box.style.color = ''; return; }
+  var d = p - c;
+  box.textContent = d >= 0 ? 'فایده هر عدد: +' + d : 'ضرر هر عدد: ' + d;
+  box.style.color = d >= 0 ? '#188038' : '#d93025';
+}
+
+// ---- فرم ثبت: Enter بین فیلدها + نمایش زنده ----
+var form = document.getElementById('productForm');
+var fields = Array.from(form.querySelectorAll('input:not([type=hidden])'));
+fields.forEach(function (el, i) {
+  el.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (i < fields.length - 1) { fields[i + 1].focus(); fields[i + 1].select(); }
+    else form.submit();
+  });
+});
+fields[0].focus();
+var iCost = document.getElementById('id_cost'), iPrice = document.getElementById('id_price');
+var live = document.getElementById('live');
+function upd() { showProfit(live, iCost.value, iPrice.value); }
+iCost.addEventListener('input', upd);
+iPrice.addEventListener('input', upd);
+
+// ---- راست‌کلیک ----
+var ctx = document.getElementById('ctx'), current = null;
+document.querySelectorAll('.list tbody tr').forEach(function (tr) {
+  tr.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    current = tr;
+    ctx.style.display = 'block';
+    ctx.style.left = Math.min(e.clientX, window.innerWidth - 170) + 'px';
+    ctx.style.top = Math.min(e.clientY, window.innerHeight - 100) + 'px';
+  });
+});
+document.addEventListener('click', function () { ctx.style.display = 'none'; });
+document.addEventListener('scroll', function () { ctx.style.display = 'none'; }, true);
+
+// ---- ویرایش ----
+var modal = document.getElementById('modal');
+var eCost = document.getElementById('e_cost'), ePrice = document.getElementById('e_price');
+function eupd() { showProfit(document.getElementById('e_live'), eCost.value, ePrice.value); }
+eCost.addEventListener('input', eupd);
+ePrice.addEventListener('input', eupd);
+
+document.getElementById('ctxEdit').onclick = function () {
+  if (!current) return;
+  var d = current.dataset;
+  document.getElementById('e_name').value = d.name;
+  document.getElementById('e_code').value = d.code;
+  eCost.value = d.cost;
+  ePrice.value = d.price;
+  document.getElementById('e_stock').value = d.stock;
+  document.getElementById('editForm').action = '/products/' + d.id + '/edit/';
+  eupd();
+  modal.style.display = 'flex';
+  document.getElementById('e_name').focus();
+};
+document.getElementById('cancelEdit').onclick = function () { modal.style.display = 'none'; };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.style.display = 'none'; });
+
+// ---- حذف ----
+document.getElementById('ctxDel').onclick = function () {
+  if (!current) return;
+  if (confirm('کالای «' + current.dataset.name + '» حذف شود؟')) {
+    var f = document.getElementById('delForm');
+    f.action = '/products/' + current.dataset.id + '/delete/';
+    f.submit();
+  }
+};
+</script>
+{% endblock %}

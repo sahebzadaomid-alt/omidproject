@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>فاکتور خرید {{ purchase.id }}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e5e7eb; font-family:Tahoma,sans-serif; color:#000; }
+  .toolbar { text-align:center; padding:10px; }
+  .toolbar button, .toolbar a { padding:8px 18px; margin:0 4px; border:1px solid #333; background:#fff;
+    color:#000; cursor:pointer; text-decoration:none; border-radius:6px; font-family:inherit; font-size:14px; }
+  .paper { width:80mm; margin:10px auto; background:#fff; border:1px solid #000; }
+  .cell { border-bottom:1px solid #000; padding:6px 8px; }
+  .center { text-align:center; }
+  .shop { font-size:20px; font-weight:bold; padding:14px 8px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { border:1px solid #000; padding:4px 5px; font-size:12px; text-align:center; }
+  td.name { text-align:right; }
+  .total { font-size:15px; font-weight:bold; }
+  @media print { body{background:#fff} .toolbar{display:none!important} .paper{margin:0;width:100%} @page{margin:5mm} }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button onclick="window.print()">🖨 چاپ</button>
+  <a href="{% url 'purchase_add' %}">خرید جدید</a>
+  <a href="{% url 'purchase_list' %}">لیست خریدها</a>
+</div>
+<div class="paper">
+  <div class="cell center shop">{{ shop.shop_name }}</div>
+  <div class="cell center"><b>فاکتور خرید</b></div>
+  <div class="cell">شماره: <b>{{ purchase.id }}</b></div>
+  <div class="cell">تاریخ: {{ purchase.date|date:"Y/m/d" }} &nbsp; ساعت: {{ purchase.date|time:"H:i" }}</div>
+  <div class="cell">ثبت‌کننده: {{ purchase.buyer.username|default:"-" }}</div>
+  <div class="cell">تأمین‌کننده: {{ purchase.supplier }}</div>
+  <table>
+    <tr><th>#</th><th>شرح جنس</th><th>مقدار</th><th>قیمت خرید</th><th>مبلغ کل</th></tr>
+    {% for i in purchase.items.all %}
+    <tr><td>{{ forloop.counter }}</td><td class="name">{{ i.product.name }}</td>
+        <td>{{ i.quantity }}</td><td>{{ i.unit_price }}</td><td>{{ i.total }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="cell total">جمع کل: {{ purchase.subtotal }}</div>
+  {% if purchase.discount %}<div class="cell total">تخفیف: {{ purchase.discount }}</div>{% endif %}
+  <div class="cell total">مبلغ فاکتور: {{ purchase.total }}</div>
+  {% if purchase.note %}<div class="cell">توضیحات: {{ purchase.note }}</div>{% endif %}
+</div>
+</body>
+</html>
